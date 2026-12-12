@@ -318,6 +318,20 @@
     (check (eq outer-cl *debugger-hook*))
     (check (eq outer-sbcl sb-ext:*invoke-debugger-hook*))))
 
+(deftest portable-capability-flags
+  (dolist (enabled '(nil t))
+    (let (snapshot observed)
+      (call-with-debugger
+       (lambda () (error "flags"))
+       :retry-p (and enabled (make-hash-table))
+       :return-values-p (and enabled #'identity)
+       :observer (lambda (event payload) (when (eq event ':condition) (setf observed payload)))
+       :selector (lambda (session) (setf snapshot (debug-session-snapshot session)) nil))
+      (dolist (payload (list snapshot observed))
+        (check (portable-p payload))
+        (dolist (key '(:retry-operation :repair-and-retry :return-values))
+          (check-equal enabled (getf (getf payload :capabilities) key :missing)))))))
+
 (deftest session-lifetime-and-detachment
   (let (saved snapshot)
     (call-with-debugger

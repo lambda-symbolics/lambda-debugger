@@ -69,7 +69,9 @@
 (defun debugger--make-session (condition restarts &key source operation-kind
                                                      retry-p return-values-p)
   "Describe one failure without putting live objects into its snapshot."
-  (let ((identifier (format nil "~36R" (random (ash 1 128) (make-random-state t)))))
+  (let ((identifier      (format nil "~36R" (random (ash 1 128) (make-random-state t))))
+        (retry-p         (not (null retry-p)))
+        (return-values-p (not (null return-values-p))))
     (make-instance
      'debug-session :condition condition :restarts restarts
      :snapshot
