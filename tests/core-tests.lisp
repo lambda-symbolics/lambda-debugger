@@ -101,6 +101,35 @@
     (check-equal '(42) (outcome-values outcome))
     (check-equal "USE-VALUE" (outcome-selected-restart-name outcome))))
 
+(deftest condition-specific-restarts
+  (dolist (mode '(:direct :proposal :withdrawn))
+    (let* ((available t)
+           (attempts  0)
+           (failure   nil)
+           (outcome
+             (call-with-debugger
+              (lambda ()
+                (restart-case (error "failed")
+                  (fix () :test (lambda (condition) (and available (typep condition 'simple-error)))
+                    :fixed)))
+              :failure-handler (lambda (condition) (setf failure condition))
+              :selector
+              (lambda (session)
+                (when (= 1 (incf attempts))
+                  (when (eq mode ':withdrawn) (setf available nil))
+                  (if (eq mode ':proposal)
+                      (make-recovery :kind ':invoke-restart :report "Fix"
+                                     :restart-id (restart-id-for-name session 'fix))
+                      (restart-with-name session 'fix)))))))
+      (if (eq mode ':withdrawn)
+          (progn
+            (check (typep failure 'recovery-error))
+            (check-equal ':aborted (outcome-status outcome)))
+          (progn
+            (check-equal 1 attempts)
+            (check (null failure))
+            (check-equal '(:fixed) (outcome-values outcome)))))))
+
 (deftest anonymous-filter-and-local-abort
   (let ((outer-aborted-p nil))
     (let ((outcome

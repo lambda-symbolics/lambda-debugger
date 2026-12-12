@@ -204,10 +204,14 @@ Events are :CONDITION, :RECOVERY-FAILED, :RETRY, :RETURN, :ABORT, and :COMPLETE.
                      when (equal identifier (getf description :id))
                        return restart))
 
+             (live-restart-p (restart)
+               "Recheck applicability with the condition used to select the restart."
+               (and (member restart (debugger--session-restarts active-session))
+                    (not (null (member restart (compute-restarts (debugger--session-condition active-session)))))))
+
              (invoke (restart arguments)
                "Require a selectable, still-live restart before invoking it."
-               (unless (and (member restart (debugger--session-restarts active-session))
-                            (member restart (compute-restarts)))
+               (unless (live-restart-p restart)
                  (error 'recovery-error :reason "target restart is no longer live"))
                (setf selected-name (let ((name (restart-name restart)))
                                      (and name (symbol-name name))))
@@ -219,8 +223,7 @@ Events are :CONDITION, :RECOVERY-FAILED, :RETRY, :RETURN, :ABORT, and :COMPLETE.
                (let ((kind (recovery-kind proposal)))
                  (setf selected-name (symbol-name kind))
                 (when (member kind '(:invoke-restart :repair-and-invoke))
-                  (unless (member (live-target active-session (recovery-restart-id proposal))
-                                  (compute-restarts))
+                  (unless (live-restart-p (live-target active-session (recovery-restart-id proposal)))
                     (recovery--reject proposal "target restart is no longer live")))
                 (when (recovery-preparation-source proposal)
                   (evaluate (recovery-preparation-source proposal)))
